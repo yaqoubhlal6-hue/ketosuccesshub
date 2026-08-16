@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Keto Revive Hub | Science-Backed Keto Recipes & Tips</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <!-- إضافة خطوط جوجل لجمالية أكثر (Google Fonts) -->
+    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@600&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <header>
+        <nav class="container">
+            <a href="index.html" class="logo">Keto<span class="highlight">Revive</span></a>
+            <div class="nav-links">
+                <a href="#">Recipes</a>
+                <a href="#">Beginner Guide</a>
+            </div>
+        </nav>
+    </header>
+
+<!-- قسم البطل الجديد (Hero Section) -->
+<section class="hero-pro" style="background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), url('../assets/images/hero image.jpeg') center/cover;">
+    <div class="container">
+        <h1>Break Your Keto Plateau & Melt Stubborn Fat Without Starving</h1>
+        <p>Science-backed strategies to reset your metabolism and achieve sustainable results.</p>
+        <!-- الزر الموجه نحو الربح -->
+        <a href="posts/keto-mistakes.html" class="btn-hero">See How to Reset Your Metabolism Today</a>
+        <!-- تحت الزر مباشرة -->
+        <div class="testimonials">
+            <div class="quote">
+                "Lost 12lbs in my first month! The metabolic reset guide was the missing piece." 
+                <span class="stars">⭐⭐⭐⭐⭐</span> <span>- Sarah J.</span>
+            </div>
+            <div class="quote">
+                "Finally, science-backed advice that actually works. Highly recommend!" 
+                <span class="stars">⭐⭐⭐⭐⭐</span> <span>- Mike D.</span>
+            </div>
+        </div>
+        
+        <!-- عناصر الثقة (Trust Signals) -->
+        <div class="trust-signals">
+            <span>✓ Scientifically Vetted</span>
+            <span>✓ 100% Data-Driven</span>
+            <span>✓ Proven Success Stories</span>
+        </div>
+    </div>
+</section>
+
+    <main class="container" id="latest">
+
+        <section class="section-title">
+            <h2>Latest Articles</h2>
+        </section>
+
+        <section class="posts-grid" id="posts-container" >
+  
+
+        </section>
+            
+        <section class="posts-grid">
+ <script>
+        fetch('posts.json')
+            .then(response => response.json())
+            .then(posts => {
+                const container = document.getElementById('posts-container');
+                container.innerHTML = ''; // تفريغ الحاوية قبل التعبئة
+                
+                posts.forEach(post => {
+                    const postCard = `
+                        <article  class="post-card">
+                        <div class="card-content">
+                            <h3>${post.title}</h3>
+                            <p>${post.description}</p>
+                            <a href="${post.url}" class="btn-card">Read Article &rarr;</a>
+                        </div>
+                         </article>
+                    `;
+                    container.innerHTML += postCard;
+                });
+            })
+            .catch(error => console.error('Error loading posts:', error));
+    </script>
+</section>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2026 KetoReviveHub. All rights reserved.</p>
+            <p><a href="privacy-policy.html">Privacy Policy</a> | <a href="about.html">About Us</a></p>
+        </div>
+    </footer>
+
+</body>
+</html>

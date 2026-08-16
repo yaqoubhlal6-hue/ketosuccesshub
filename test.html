@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منشئ بنترست الاحترافي - التحكم الحر</title>
+    
+    <!-- مكتبات السحب والإفلات وتغيير الحجم (interact.js) -->
+    <script src="https://cdn.jsdelivr.net/npm/interactjs/dist/interact.min.js"></script>
+    <!-- مكتبة تحويل القالب إلى صورة (html2canvas) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #eef2f5; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .main-container { display: flex; background: #fff; padding: 20px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.12); gap: 20px; max-width: 1200px; width: 100%; height: 90vh; }
+
+        /* لوحة التحكم */
+        .controls-panel { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 10px; border-left: 1px solid #eee; overflow-y: auto; }
+        .controls-panel::-webkit-scrollbar { width: 6px; }
+        .controls-panel::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+        h2 { color: #e60023; margin: 0 0 10px 0; font-size: 20px; text-align: center;}
+        .tool-btn { background-color: #f0f0f0; color: #333; border: 1px solid #ddd; padding: 10px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: all 0.2s; display: flex; align-items: center; gap: 10px; justify-content: center;}
+        .tool-btn:hover { background-color: #e2e2e2; }
+        .tool-btn span { font-size: 1.2em; }
+        
+        .editor-group { border: 1px solid #e0e0e0; padding: 10px; border-radius: 8px; background: #fafafa; display: none;}
+        .editor-group.active { display: block; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .form-group { margin-bottom: 8px; }
+        .form-row { display: flex; gap: 8px; }
+        label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 2px; color: #555; }
+        input[type="text"], input[type="color"], input[type="number"], select, textarea { width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 4px; font-size: 12px; }
+        textarea { height: 40px; resize: none; }
+        
+        .wide-btn { background-color: #e60023; color: white; border: none; padding: 15px; border-radius: 8px; font-size: 16px; cursor: pointer; font-weight: bold; margin-top: auto; }
+        .wide-btn:hover { background-color: #ad081b; }
+
+        /* منطقة المعاينة والتصميم */
+        .preview-panel { flex: 2; display: flex; justify-content: center; align-items: center; background-color: #333; border-radius: 12px; overflow: hidden; position: relative; padding: 20px; }
+        
+        /* القالب (نسبة 2:3 ثابتة) */
+        #pinterest-canvas {
+            width: 350px; 
+            height: 525px; 
+            background-color: #fff;
+            position: relative;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+            overflow: hidden;
+            cursor: crosshair;
+        }
+
+        /* العناصر القابلة للتحريك وتغيير الحجم */
+        .draggable-element {
+            position: absolute;
+            display: inline-block;
+            padding: 5px;
+            border: 1px dashed transparent;
+            cursor: move;
+            color: white;
+            box-sizing: content-box;
+            user-select: none;
+        }
+        
+        .draggable-element:hover, .draggable-element.selected {
+            border-color: #e60023;
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .resize-handle {
+            position: absolute;
+            width: 10px; height: 10px;
+            background-color: #e60023;
+            border-radius: 50%;
+            display: none;
+            cursor: pointer;
+            z-index: 10;
+        }
+        .draggable-element.selected .resize-handle { display: block; }
+        
+        .handle-tl { top: -5px; left: -5px; cursor: nwse-resize; }
+        .handle-tr { top: -5px; right: -5px; cursor: nesw-resize; }
+        .handle-bl { bottom: -5px; left: -5px; cursor: nesw-resize; }
+        .handle-br { bottom: -5px; right: -5px; cursor: nwse-resize; }
+
+        /* أماكن ومقاسات العناصر الافتراضية داخل القالب */
+        #el-image {
+            width: 100%; height: 100%;
+            top: 0; left: 0;
+            background-image: url('https://images.unsplash.com/photo-1616046988771-b096754c438e?q=80&w=1000&auto=format&fit=crop');
+            background-size: cover;
+            background-position: center;
+            z-index: 1;
+        }
+        #el-subtitle { font-size: 12px; text-transform: uppercase; width: 150px; left: 20px; top: 20px; background: rgba(0,0,0,0.6); padding: 5px 10px; border-radius: 4px; z-index: 2; }
+        #el-title { font-weight: bold; font-size: 22px; width: 300px; left: 25px; top: 200px; z-index: 2; text-align: right; }
+        #el-footer { font-size: 11px; width: 200px; left: 25px; bottom: 20px; opacity: 0.9; z-index: 2; }
+
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <!-- لوحة التحكم -->
+        <div class="controls-panel">
+            <h2>🛠️ لوحة التحكم</h2>
+            <p style="font-size: 11px; color: #666; text-align: center; margin-top: -5px;">اضغط على أي عنصر في التصميم أو من القائمة لتعديله</p>
+
+            <button class="tool-btn" onclick="selectElement('image')"><span>🖼️</span> التحكم بالخلفية / الصورة</button>
+            <button class="tool-btn" onclick="selectElement('title')"><span>📌</span> تعديل العنوان الرئيسي</button>
+            <button class="tool-btn" onclick="selectElement('subtitle')"><span>🏷️</span> تعديل العنوان الفرعي</button>
+            <button class="tool-btn" onclick="selectElement('footer')"><span>🔗</span> تعديل الفوتر</button>
+
+            <!-- محرر الصورة -->
+            <div id="editor-image" class="editor-group">
+                <div class="form-group">
+                    <label>رفع صورة خلفية جديدة:</label>
+                    <input type="file" id="in-image-file" accept="image/*" onchange="uploadImage(event)">
+                </div>
+                <div class="form-group">
+                    <label>أو رابط صورة مباشر (URL):</label>
+                    <input type="text" id="in-image-url" placeholder="ضع الرابط هنا" oninput="changeImageUrl()">
+                </div>
+                <p style="font-size: 11px; color: #555; margin-top: 5px;">💡 يمكنك سحب الصورة وتغيير حجمها بالفأرة بحرية داخل القالب.</p>
+            </div>
+
+            <!-- محرر النصوص -->
+            <div id="editor-text" class="editor-group">
+                <div class="form-group">
+                    <label>نص المحتوى:</label>
+                    <textarea id="in-text-content" oninput="updateSelectedText()"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>لون الخط:</label>
+                        <input type="color" id="in-text-color" onchange="updateSelectedText()">
+                    </div>
+                    <div class="form-group">
+                        <label>حجم الخط (px):</label>
+                        <input type="number" id="in-text-size" min="10" max="72" onchange="updateSelectedText()">
+                    </div>
+                </div>
+                <div class="form-row">
+                     <div class="form-group">
+                        <label>وزن الخط:</label>
+                        <select id="in-text-weight" onchange="updateSelectedText()">
+                            <option value="normal">عادي</option>
+                            <option value="bold">عريض</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>خلفية النص:</label>
+                        <input type="color" id="in-text-bg" onchange="updateSelectedText()">
+                    </div>
+                </div>
+                 <p style="font-size: 11px; color: #555; margin-top: 5px;">💡 اسحب النص لأي مكان وغير حجم المربع من الزوايا.</p>
+            </div>
+
+            <button class="wide-btn" onclick="downloadPinterestImage()">💾 تحميل التصميم النهائي (HD)</button>
+        </div>
+
+        <!-- منطقة التصميم -->
+        <div class="preview-panel">
+            <div id="pinterest-canvas">
+                
+                <!-- عنصر الصورة / الخلفية -->
+                <div id="el-image" class="draggable-element resizable" onclick="selectElement('image')">
+                    <div class="resize-handle handle-tl"></div>
+                    <div class="resize-handle handle-tr"></div>
+                    <div class="resize-handle handle-bl"></div>
+                    <div class="resize-handle handle-br"></div>
+                </div>
+
+                <!-- العنوان الفرعي -->
+                <div id="el-subtitle" class="draggable-element resizable" onclick="selectElement('subtitle')">
+                    أفكار مميزة
+                    <div class="resize-handle handle-tl"></div>
+                    <div class="resize-handle handle-tr"></div>
+                    <div class="resize-handle handle-bl"></div>
+                    <div class="resize-handle handle-br"></div>
+                </div>
+
+                <!-- العنوان الرئيسي -->
+                <div id="el-title" class="draggable-element resizable" onclick="selectElement('title')">
+                    عنوان المنشور الرئيسي هنا
+                    <div class="resize-handle handle-tl"></div>
+                    <div class="resize-handle handle-tr"></div>
+                    <div class="resize-handle handle-bl"></div>
+                    <div class="resize-handle handle-br"></div>
+                </div>
+
+                <!-- الفوتر -->
+                <div id="el-footer" class="draggable-element resizable" onclick="selectElement('footer')">
+                    mywebsite.com
+                    <div class="resize-handle handle-tl"></div>
+                    <div class="resize-handle handle-tr"></div>
+                    <div class="resize-handle handle-bl"></div>
+                    <div class="resize-handle handle-br"></div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentType = null;
+
+        // تفعيل مكتبة Interact.js للسحب والإفلات وتغيير الحجم
+        interact('.draggable-element').draggable({
+            modifiers: [
+                interact.modifiers.restrictRect({ restriction: 'parent', endOnly: true })
+            ],
+            listeners: {
+                move(event) {
+                    const target = event.target;
+                    const x = (parseFloat(target.getAttribute('data-x')) || 0) + event.dx;
+                    const y = (parseFloat(target.getAttribute('data-y')) || 0) + event.dy;
+
+                    target.style.transform = `translate(${x}px, ${y}px)`;
+                    target.setAttribute('data-x', x);
+                    target.setAttribute('data-y', y);
+
+                    selectElement(target.id.replace('el-', ''));
+                }
+            }
+        }).resizable({
+            edges: { left: true, right: true, bottom: true, top: true },
+            listeners: {
+                move(event) {
+                    let { x, y } = event.target.dataset;
+                    Object.assign(event.target.style, {
+                        width: `${event.rect.width}px`,
+                        height: `${event.rect.height}px`,
+                    });
+                    x = (parseFloat(x) || 0) + event.deltaRect.left;
+                    y = (parseFloat(y) || 0) + event.deltaRect.top;
+                    Object.assign(event.target.dataset, { x, y });
+                    event.target.style.transform = `translate(${x}px, ${y}px)`;
+                }
+            },
+            modifiers: [
+                interact.modifiers.restrictSize({ min: { width: 30, height: 20 } })
+            ]
+        });
+
+        // دالة اختيار العنصر وتنشيط اللوحة الخاصة به
+        function selectElement(type) {
+            currentType = type;
+            
+            // إزالة التحديد القديم وإضافته للجديد
+            document.querySelectorAll('.draggable-element').forEach(el => el.classList.remove('selected'));
+            document.getElementById('el-' + type).classList.add('selected');
+
+            // إظهار لوحة التعديل المناسبة
+            document.getElementById('editor-image').classList.remove('active');
+            document.getElementById('editor-text').classList.remove('active');
+
+            if (type === 'image') {
+                document.getElementById('editor-image').classList.add('active');
+            } else {
+                document.getElementById('editor-text').classList.add('active');
+                
+                // تعبئة حقول المحرر بقيم العنصر الحالي
+                const el = document.getElementById('el-' + type);
+                document.getElementById('in-text-content').value = el.innerText.trim();
+                document.getElementById('in-text-color').value = rgbToHex(window.getComputedStyle(el).color);
+                document.getElementById('in-text-size').value = parseInt(window.getComputedStyle(el).fontSize);
+                document.getElementById('in-text-weight').value = window.getComputedStyle(el).fontWeight;
+            }
+        }
+
+        // تحديث النصوص والخصائص عند الكتابة في لوحة التحكم
+        function updateSelectedText() {
+            if (!currentType || currentType === 'image') return;
+            const el = document.getElementById('el-' + currentType);
+            
+            el.childNodes[0].nodeValue = document.getElementById('in-text-content').value + ' ';
+            el.style.color = document.getElementById('in-text-color').value;
+            el.style.fontSize = document.getElementById('in-text-size').value + 'px';
+            el.style.fontWeight = document.getElementById('in-text-weight').value;
+            
+            const bgColor = document.getElementById('in-text-bg').value;
+            el.style.backgroundColor = bgColor ? bgColor : 'transparent';
+        }
+
+        // رفع صورة خلفية جديدة
+        function uploadImage(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('el-image').style.backgroundImage = `url('${e.target.result}')`;
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // تغيير الصورة عبر رابط مباشر
+        function changeImageUrl() {
+            const url = document.getElementById('in-image-url').value;
+            if (url) {
+                document.getElementById('el-image').style.backgroundImage = `url('${url}')`;
+            }
+        }
+
+        // مساعدة لتحويل الألوان من RGB إلى Hex
+        function rgbToHex(rgb) {
+            if (!rgb || rgb.startsWith('#')) return rgb;
+            const match = rgb.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+            if (!match) return '#ffffff';
+            return "#" + match.slice(1, 4).map(x => parseInt(x).toString(16).padStart(2, '0')).join('');
+        }
+
+        // تحميل التصميم النهائي كصورة بدقة عالية
+        function downloadPinterestImage() {
+            // إخفاء حدود التحديد مؤقتاً قبل أخذ الصورة
+            document.querySelectorAll('.draggable-element').forEach(el => el.classList.remove('selected'));
+            
+            const canvasElement = document.getElementById('pinterest-canvas');
+            html2canvas(canvasElement, { scale: 3, useCORS: true }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'pinterest-pro-pin.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            });
+        }
+
+        // اختيار العنصر الافتراضي عند الفتح
+        selectElement('title');
+    </script>
+</body>
+</html>
